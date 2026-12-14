@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -17,15 +16,14 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-    // Password Encryption
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // Encode legacy plaintext admin password if necessary
+    // Create Admin if it does not exist
     @Bean
-    public CommandLineRunner encodeAdminPassword(
+    public CommandLineRunner initializeAdmin(
             AdminRepository adminRepository,
             PasswordEncoder passwordEncoder) {
 
@@ -34,8 +32,17 @@ public class SecurityConfig {
             Admin admin = adminRepository.findByUsername("admin")
                     .orElse(null);
 
-            if (admin != null
-                    && admin.getPassword() != null
+            if (admin == null) {
+
+                admin = new Admin();
+                admin.setUsername("admin");
+                admin.setPassword(passwordEncoder.encode("admin123"));
+
+                adminRepository.save(admin);
+
+                System.out.println("Default Admin created successfully!");
+
+            } else if (admin.getPassword() != null
                     && !admin.getPassword().startsWith("$2")) {
 
                 admin.setPassword(
@@ -44,24 +51,17 @@ public class SecurityConfig {
 
                 adminRepository.save(admin);
 
-                System.out.println(
-                        "Admin password encoded successfully!"
-                );
+                System.out.println("Admin password encoded successfully!");
             }
         };
     }
 
-    // Spring Security Configuration
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
 
         http
-
-                // Authorization
                 .authorizeHttpRequests(auth -> auth
-
-                        // Public URLs
                         .requestMatchers(
                                 "/login",
                                 "/css/**",
@@ -70,16 +70,11 @@ public class SecurityConfig {
                                 "/error",
                                 "/error/**"
                         ).permitAll()
-
-                        // Only ADMIN can access protected pages
                         .anyRequest().hasRole("ADMIN")
                 )
 
-                // Login Configuration
                 .formLogin(form -> form
-
                         .loginPage("/login")
-
                         .successHandler((request, response, authentication) -> {
 
                             request.getSession().setAttribute(
@@ -89,34 +84,23 @@ public class SecurityConfig {
 
                             response.sendRedirect("/");
                         })
-
                         .failureUrl("/login?error")
                         .permitAll()
                 )
 
-                // Logout Configuration
                 .logout(logout -> logout
-
                         .logoutUrl("/logout")
-
                         .invalidateHttpSession(true)
-
                         .clearAuthentication(true)
-
                         .deleteCookies("JSESSIONID")
-
                         .logoutSuccessUrl("/login?logout")
-
                         .permitAll()
                 )
 
-                // Session Management
                 .sessionManagement(session -> session
-
                         .sessionFixation(fixation -> fixation.migrateSession())
                 );
 
-        // CSRF protection remains enabled.
         return http.build();
     }
 }
