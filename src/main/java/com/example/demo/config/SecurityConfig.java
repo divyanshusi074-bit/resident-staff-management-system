@@ -7,7 +7,9 @@ import com.example.demo.repository.AdminRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -15,18 +17,20 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
+    // Password Encryption
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // Encode a legacy plaintext admin password if necessary
+    // Encode legacy plaintext admin password if necessary
     @Bean
     public CommandLineRunner encodeAdminPassword(
             AdminRepository adminRepository,
             PasswordEncoder passwordEncoder) {
 
         return args -> {
+
             Admin admin = adminRepository.findByUsername("admin")
                     .orElse(null);
 
@@ -47,25 +51,37 @@ public class SecurityConfig {
         };
     }
 
+    // Spring Security Configuration
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
 
         http
+
+                // Authorization
                 .authorizeHttpRequests(auth -> auth
+
+                        // Public URLs
                         .requestMatchers(
                                 "/login",
                                 "/css/**",
                                 "/js/**",
                                 "/images/**",
-                                "/error"
+                                "/error",
+                                "/error/**"
                         ).permitAll()
-                        .anyRequest().authenticated()
+
+                        // Only ADMIN can access protected pages
+                        .anyRequest().hasRole("ADMIN")
                 )
 
+                // Login Configuration
                 .formLogin(form -> form
+
                         .loginPage("/login")
+
                         .successHandler((request, response, authentication) -> {
+
                             request.getSession().setAttribute(
                                     "loggedInUser",
                                     authentication.getName()
@@ -73,21 +89,34 @@ public class SecurityConfig {
 
                             response.sendRedirect("/");
                         })
+
                         .failureUrl("/login?error")
                         .permitAll()
                 )
 
+                // Logout Configuration
                 .logout(logout -> logout
+
                         .logoutUrl("/logout")
+
                         .invalidateHttpSession(true)
+
                         .clearAuthentication(true)
+
                         .deleteCookies("JSESSIONID")
+
                         .logoutSuccessUrl("/login?logout")
+
                         .permitAll()
+                )
+
+                // Session Management
+                .sessionManagement(session -> session
+
+                        .sessionFixation(fixation -> fixation.migrateSession())
                 );
 
-        // CSRF protection remains enabled by default.
-        // Logout must therefore be submitted using POST.
+        // CSRF protection remains enabled.
         return http.build();
     }
 }

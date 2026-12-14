@@ -1,18 +1,15 @@
+
 <!DOCTYPE html>
 <html lang="en"
       xmlns:th="http://www.thymeleaf.org">
 
 <head>
-
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Resident Details</title>
 
     <style>
-
         * {
             box-sizing: border-box;
         }
@@ -61,6 +58,20 @@
             color: #111827;
         }
 
+        .timestamp-section {
+            margin-top: 15px;
+            padding: 18px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .timestamp-title {
+            margin: 0 0 12px;
+            font-size: 16px;
+            color: #374151;
+        }
+
         .actions {
             display: flex;
             gap: 10px;
@@ -90,7 +101,6 @@
         }
 
         @media (max-width: 600px) {
-
             .container {
                 width: 95%;
             }
@@ -108,115 +118,71 @@
                 text-align: center;
             }
         }
-
     </style>
-
 </head>
 
 <body>
 
-<!-- REUSABLE NAVBAR -->
-
-<div th:replace="~{fragments/navbar :: navbar}">
-</div>
-
+<div th:replace="~{fragments/navbar :: navbar}"></div>
 
 <div class="container">
 
-    <h1 class="page-title">
-        Resident Details
-    </h1>
-
+    <h1 class="page-title">Resident Details</h1>
 
     <div class="details-card">
 
-
-        <!-- ID -->
+        <div class="details-row">
+            <div class="details-label">Resident ID</div>
+            <div class="details-value" th:text="${resident.id}">1</div>
+        </div>
 
         <div class="details-row">
+            <div class="details-label">Name</div>
+            <div class="details-value" th:text="${resident.name}">John</div>
+        </div>
 
-            <div class="details-label">
-                Resident ID
+        <div class="details-row">
+            <div class="details-label">Email</div>
+            <div class="details-value" th:text="${resident.email}">john@example.com</div>
+        </div>
+
+        <div class="details-row">
+            <div class="details-label">Phone</div>
+            <div class="details-value" th:text="${resident.phone}">9876543210</div>
+        </div>
+
+        <div class="details-row">
+            <div class="details-label">Flat Number</div>
+            <div class="details-value" th:text="${resident.flatNumber}">A-101</div>
+        </div>
+
+        <!-- TIMESTAMP DETAILS -->
+
+        <div class="timestamp-section">
+
+            <h3 class="timestamp-title">Record Information</h3>
+
+            <div class="details-row">
+                <div class="details-label">Created At</div>
+                <div class="details-value"
+                     th:text="${resident.createdAt != null ? #temporals.format(resident.createdAt, 'dd-MM-yyyy HH:mm:ss') : 'Not available'}">
+                    24-11-2026 12:00:00
+                </div>
             </div>
 
-            <div class="details-value"
-                 th:text="${resident.id}">
-                1
+            <div class="details-row">
+                <div class="details-label">Last Updated At</div>
+                <div class="details-value"
+                     th:text="${resident.updatedAt != null ? #temporals.format(resident.updatedAt, 'dd-MM-yyyy HH:mm:ss') : 'Not available'}">
+                    24-11-2026 12:00:00
+                </div>
             </div>
 
         </div>
-
-
-        <!-- NAME -->
-
-        <div class="details-row">
-
-            <div class="details-label">
-                Name
-            </div>
-
-            <div class="details-value"
-                 th:text="${resident.name}">
-                John
-            </div>
-
-        </div>
-
-
-        <!-- EMAIL -->
-
-        <div class="details-row">
-
-            <div class="details-label">
-                Email
-            </div>
-
-            <div class="details-value"
-                 th:text="${resident.email}">
-                john@example.com
-            </div>
-
-        </div>
-
-
-        <!-- PHONE -->
-
-        <div class="details-row">
-
-            <div class="details-label">
-                Phone
-            </div>
-
-            <div class="details-value"
-                 th:text="${resident.phone}">
-                9876543210
-            </div>
-
-        </div>
-
-
-        <!-- FLAT -->
-
-        <div class="details-row">
-
-            <div class="details-label">
-                Flat Number
-            </div>
-
-            <div class="details-value"
-                 th:text="${resident.flatNumber}">
-                A-101
-            </div>
-
-        </div>
-
-
-        <!-- ACTIONS -->
 
         <div class="actions">
 
-            <a href="/residents"
-               class="btn back-btn">
+            <a href="/residents" class="btn back-btn">
                 Back to Residents
             </a>
 
@@ -228,7 +194,6 @@
         </div>
 
     </div>
-
 </div>
 
 </body>

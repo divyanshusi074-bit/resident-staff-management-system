@@ -2,7 +2,11 @@
 package com.example.demo.service;
 
 import com.example.demo.entity.Staff;
+import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.repository.StaffRepository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,6 +18,7 @@ public class StaffService {
 
     private final StaffRepository staffRepository;
 
+    // Constructor Injection
     public StaffService(StaffRepository staffRepository) {
         this.staffRepository = staffRepository;
     }
@@ -30,19 +35,34 @@ public class StaffService {
 
     // Get Staff By ID
     public Optional<Staff> getStaffById(Long id) {
-        return staffRepository.findById(id);
+
+        if (id == null) {
+            throw new ResourceNotFoundException(
+                    "Staff ID cannot be null.");
+        }
+
+        Staff staff = staffRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Staff not found with ID: " + id));
+
+        return Optional.of(staff);
     }
 
     // Update Staff
     public Staff updateStaff(Staff staff) {
 
+        if (staff.getId() == null) {
+            throw new ResourceNotFoundException(
+                    "Staff ID is required for updating.");
+        }
+
         Staff existingStaff = staffRepository
                 .findById(staff.getId())
-                .orElse(null);
-
-        if (existingStaff == null) {
-            return null;
-        }
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Staff not found with ID: "
+                                        + staff.getId()));
 
         existingStaff.setName(staff.getName());
         existingStaff.setEmail(staff.getEmail());
@@ -56,7 +76,18 @@ public class StaffService {
 
     // Delete Staff By ID
     public void deleteStaff(Long id) {
-        staffRepository.deleteById(id);
+
+        if (id == null) {
+            throw new ResourceNotFoundException(
+                    "Staff ID cannot be null.");
+        }
+
+        Staff staff = staffRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Staff not found with ID: " + id));
+
+        staffRepository.delete(staff);
     }
 
     // Delete All Staff
@@ -85,7 +116,7 @@ public class StaffService {
                 .findByDepartmentContainingIgnoreCase(department);
     }
 
-    // Search Staff By Name, Email, Role or Department
+    // Search Staff
     public List<Staff> searchStaff(String keyword) {
 
         if (keyword == null || keyword.isBlank()) {
@@ -102,6 +133,21 @@ public class StaffService {
         results.addAll(searchByDepartment(value));
 
         return results.stream().distinct().toList();
+    }
+
+    // Search + Pagination + Sorting
+    public Page<Staff> getStaff(
+            String keyword,
+            Pageable pageable) {
+
+        if (keyword == null || keyword.isBlank()) {
+            return staffRepository.findAll(pageable);
+        }
+
+        return staffRepository.searchStaff(
+                keyword.trim(),
+                pageable
+        );
     }
 
     // Check Duplicate Email During Add or Update

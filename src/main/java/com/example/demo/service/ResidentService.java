@@ -2,7 +2,11 @@
 package com.example.demo.service;
 
 import com.example.demo.entity.Resident;
+import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.repository.ResidentRepository;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -43,23 +47,32 @@ public class ResidentService {
 
     // Get Resident By ID
     public Resident getResidentById(Long id) {
-        return residentRepository.findById(id).orElse(null);
+
+        if (id == null) {
+            throw new ResourceNotFoundException(
+                    "Resident ID cannot be null.");
+        }
+
+        return residentRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Resident not found with ID: " + id));
     }
 
     // Update Resident
     public Resident updateResident(Resident resident) {
 
         if (resident.getId() == null) {
-            return null;
+            throw new ResourceNotFoundException(
+                    "Resident ID is required for updating.");
         }
 
         Resident existingResident = residentRepository
                 .findById(resident.getId())
-                .orElse(null);
-
-        if (existingResident == null) {
-            return null;
-        }
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Resident not found with ID: "
+                                        + resident.getId()));
 
         existingResident.setName(resident.getName());
         existingResident.setEmail(resident.getEmail());
@@ -79,7 +92,18 @@ public class ResidentService {
 
     // Delete One Resident
     public void deleteResident(Long id) {
-        residentRepository.deleteById(id);
+
+        if (id == null) {
+            throw new ResourceNotFoundException(
+                    "Resident ID cannot be null.");
+        }
+
+        Resident resident = residentRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Resident not found with ID: " + id));
+
+        residentRepository.delete(resident);
     }
 
     // Delete All Residents
@@ -103,7 +127,7 @@ public class ResidentService {
                 .findByFlatNumberContainingIgnoreCase(flatNumber);
     }
 
-    // Search By Name, Email or Flat Number
+    // Existing search method
     public List<Resident> searchResidents(String keyword) {
 
         if (keyword == null || keyword.isBlank()) {
@@ -119,6 +143,21 @@ public class ResidentService {
         results.addAll(searchByFlatNumber(value));
 
         return results.stream().distinct().toList();
+    }
+
+    // Search + Pagination + Sorting
+    public Page<Resident> getResidents(
+            String keyword,
+            Pageable pageable) {
+
+        if (keyword == null || keyword.isBlank()) {
+            return residentRepository.findAll(pageable);
+        }
+
+        return residentRepository.searchResidents(
+                keyword.trim(),
+                pageable
+        );
     }
 
     // Check Duplicate Email During Add or Update

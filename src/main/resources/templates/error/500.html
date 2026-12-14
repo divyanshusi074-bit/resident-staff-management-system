@@ -1,93 +1,76 @@
+
 <!DOCTYPE html>
-
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-
+<html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    ```
-    <title>Server Error</title>
+    <title>500 - Internal Server Error</title>
 
     <style>
-        * {
-            box-sizing: border-box;
-        }
-
         body {
             margin: 0;
             font-family: Arial, sans-serif;
-            background: #f4f7fb;
-            min-height: 100vh;
+            background: #f4f6fb;
             display: flex;
-            align-items: center;
             justify-content: center;
+            align-items: center;
+            min-height: 100vh;
         }
 
-        .error-container {
+        .container {
             text-align: center;
             background: white;
             padding: 50px;
             border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-            max-width: 550px;
-            width: 90%;
-        }
-
-        .error-code {
-            font-size: 90px;
-            font-weight: bold;
-            color: #dc2626;
-            margin-bottom: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            max-width: 500px;
         }
 
         h1 {
-            margin: 0 0 15px;
-            color: #1f2937;
+            font-size: 90px;
+            color: #e67e22;
+            margin: 0;
+        }
+
+        h2 {
+            color: #333;
         }
 
         p {
-            color: #6b7280;
-            font-size: 16px;
-            margin-bottom: 30px;
+            color: #666;
         }
 
-        .home-btn {
+        .btn {
             display: inline-block;
-            text-decoration: none;
-            background: #111827;
-            color: white;
+            margin-top: 20px;
             padding: 12px 25px;
-            border-radius: 8px;
-            font-weight: bold;
+            background: #2563eb;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
         }
 
-        .home-btn:hover {
-            background: #374151;
+        .btn:hover {
+            background: #1d4ed8;
         }
     </style>
-    ```
-
 </head>
 
 <body>
 
-<div class="error-container">
+<div class="container">
 
-    ```
-    <div class="error-code">500</div>
+    <h1>500</h1>
 
-    <h1>Something Went Wrong</h1>
+    <h2>Internal Server Error!</h2>
 
     <p>
-        Something went wrong on the server.
+        Something went wrong on our server.
         Please try again later.
     </p>
 
-    <a href="/" class="home-btn">
-        Back to Dashboard
-    </a>
-    ```
+    <p th:text="${errorMessage}"></p>
+
+    <a th:href="@{/}" class="btn">Go to Dashboard</a>
 
 </div>
 

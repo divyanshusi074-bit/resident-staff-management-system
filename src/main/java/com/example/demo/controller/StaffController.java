@@ -3,19 +3,31 @@ package com.example.demo.controller;
 
 import com.example.demo.entity.Staff;
 import com.example.demo.service.StaffService;
+
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Set;
+
 @Controller
 @RequestMapping("/staff")
 public class StaffController {
 
     private final StaffService staffService;
+
+    private static final Set<String> ALLOWED_SORT_FIELDS =
+            Set.of("id", "name", "email", "phone",
+                    "role", "department", "salary");
 
     public StaffController(StaffService staffService) {
         this.staffService = staffService;
@@ -26,10 +38,64 @@ public class StaffController {
         return session.getAttribute("loggedInUser") != null;
     }
 
-    // List and search staff
+    // Load staff with pagination and sorting
+    private void loadStaff(
+            String keyword,
+            int page,
+            int size,
+            String sortBy,
+            String sortDir,
+            Model model) {
+
+        Sort.Direction direction =
+                "desc".equalsIgnoreCase(sortDir)
+                        ? Sort.Direction.DESC
+                        : Sort.Direction.ASC;
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(direction, sortBy)
+        );
+
+        Page<Staff> staffPage =
+                staffService.getStaff(keyword, pageable);
+
+        // Handle page number if records have been deleted
+        if (staffPage.getTotalPages() > 0
+                && page >= staffPage.getTotalPages()) {
+
+            page = staffPage.getTotalPages() - 1;
+
+            pageable = PageRequest.of(
+                    page,
+                    size,
+                    Sort.by(direction, sortBy)
+            );
+
+            staffPage = staffService.getStaff(keyword, pageable);
+        }
+
+        model.addAttribute("staffList", staffPage.getContent());
+        model.addAttribute("staffPage", staffPage);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("totalPages", staffPage.getTotalPages());
+        model.addAttribute("totalItems", staffPage.getTotalElements());
+
+        model.addAttribute("pageSize", size);
+        model.addAttribute("sortBy", sortBy);
+        model.addAttribute("sortDir", sortDir);
+        model.addAttribute("keyword", keyword);
+    }
+
+    // List, search, pagination and sorting
     @GetMapping
     public String listStaff(
             @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "name") String sortBy,
+            @RequestParam(defaultValue = "asc") String sortDir,
             HttpSession session,
             Model model) {
 
@@ -37,17 +103,23 @@ public class StaffController {
             return "redirect:/login";
         }
 
-        if (keyword == null || keyword.isBlank()) {
-            model.addAttribute(
-                    "staffList",
-                    staffService.getAllStaff());
-        } else {
-            model.addAttribute(
-                    "staffList",
-                    staffService.searchStaff(keyword));
+        page = Math.max(page, 0);
+
+        if (size != 5 && size != 10 && size != 20) {
+            size = 5;
         }
 
-        model.addAttribute("keyword", keyword);
+        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            sortBy = "name";
+        }
+
+        if (!"asc".equalsIgnoreCase(sortDir)
+                && !"desc".equalsIgnoreCase(sortDir)) {
+            sortDir = "asc";
+        }
+
+        loadStaff(keyword, page, size, sortBy, sortDir, model);
+
         model.addAttribute("staff", new Staff());
         model.addAttribute("editMode", false);
 
@@ -67,47 +139,60 @@ public class StaffController {
             return "redirect:/login";
         }
 
-        // Display validation errors on the same page
+        // Display validation errors
         if (result.hasErrors()) {
-            model.addAttribute(
-                    "staffList",
-                    staffService.getAllStaff());
 
+            loadStaff(null, 0, 5, "name", "asc", model);
+
+            model.addAttribute("staff", staff);
             model.addAttribute(
                     "editMode",
-                    staff.getId() != null);
+                    staff.getId() != null
+            );
 
             return "staff";
         }
 
-        // Prevent duplicate email for another staff member
+        // Prevent duplicate email
         if (staffService.isEmailAlreadyUsed(
                 staff.getEmail(), staff.getId())) {
 
+            loadStaff(null, 0, 5, "name", "asc", model);
+
             model.addAttribute(
                     "emailError",
-                    "This email is already registered. Please use another email.");
+                    "This email is already registered. Please use another email."
+            );
 
-            model.addAttribute(
-                    "staffList",
-                    staffService.getAllStaff());
-
+            model.addAttribute("staff", staff);
             model.addAttribute(
                     "editMode",
-                    staff.getId() != null);
+                    staff.getId() != null
+            );
 
             return "staff";
         }
 
-        // Keep the existing service method for saving.
-        // Confirm its update/password behaviour before changing it.
-        staffService.saveStaff(staff);
+        // Add new staff
+        if (staff.getId() == null) {
 
-        redirectAttributes.addFlashAttribute(
-                "successMessage",
-                staff.getId() == null
-                        ? "Staff added successfully!"
-                        : "Staff saved successfully!");
+            staffService.saveStaff(staff);
+
+            redirectAttributes.addFlashAttribute(
+                    "successMessage",
+                    "Staff added successfully!"
+            );
+
+        } else {
+
+            // Update existing staff
+            staffService.updateStaff(staff);
+
+            redirectAttributes.addFlashAttribute(
+                    "successMessage",
+                    "Staff updated successfully!"
+            );
+        }
 
         return "redirect:/staff";
     }
@@ -123,18 +208,11 @@ public class StaffController {
             return "redirect:/login";
         }
 
-        Staff staff = staffService.getStaffById(id)
-                .orElse(null);
+        Staff staff = staffService.getStaffById(id).orElseThrow();
 
-        if (staff == null) {
-            return "redirect:/staff";
-        }
+        loadStaff(null, 0, 5, "name", "asc", model);
 
         model.addAttribute("staff", staff);
-        model.addAttribute(
-                "staffList",
-                staffService.getAllStaff());
-
         model.addAttribute("editMode", true);
 
         return "staff";
@@ -151,12 +229,7 @@ public class StaffController {
             return "redirect:/login";
         }
 
-        Staff staff = staffService.getStaffById(id)
-                .orElse(null);
-
-        if (staff == null) {
-            return "redirect:/staff";
-        }
+        Staff staff = staffService.getStaffById(id).orElseThrow();
 
         model.addAttribute("staff", staff);
 
@@ -178,7 +251,8 @@ public class StaffController {
 
         redirectAttributes.addFlashAttribute(
                 "successMessage",
-                "Staff member deleted successfully!");
+                "Staff member deleted successfully!"
+        );
 
         return "redirect:/staff";
     }
@@ -197,7 +271,8 @@ public class StaffController {
 
         redirectAttributes.addFlashAttribute(
                 "successMessage",
-                "All staff records deleted successfully!");
+                "All staff records deleted successfully!"
+        );
 
         return "redirect:/staff";
     }
