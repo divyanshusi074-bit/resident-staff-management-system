@@ -55,7 +55,6 @@ public class SecurityConfig {
                 admin.setUsername("admin");
             }
 
-            // Temporary password reset, controlled by Railway variable
             if (resetPassword != null && !resetPassword.isBlank()) {
 
                 admin.setPassword(

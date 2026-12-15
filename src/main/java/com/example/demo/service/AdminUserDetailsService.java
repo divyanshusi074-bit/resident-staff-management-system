@@ -1,127 +1,38 @@
 
-package com.example.demo.config;
+package com.example.demo.service;
 
 import com.example.demo.entity.Admin;
 import com.example.demo.repository.AdminRepository;
-import com.example.demo.service.AdminUserDetailsService;
 
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.stereotype.Service;
 
-@Configuration
-public class SecurityConfig {
+@Service
+public class AdminUserDetailsService implements UserDetailsService {
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    private final AdminRepository adminRepository;
+
+    public AdminUserDetailsService(AdminRepository adminRepository) {
+        this.adminRepository = adminRepository;
     }
 
-    // Connect Admin database authentication
-    @Bean
-    public AuthenticationProvider authenticationProvider(
-            AdminUserDetailsService userDetailsService,
-            PasswordEncoder passwordEncoder) {
+    @Override
+    public UserDetails loadUserByUsername(String username)
+            throws UsernameNotFoundException {
 
-        DaoAuthenticationProvider provider =
-                new DaoAuthenticationProvider(userDetailsService);
-
-        provider.setPasswordEncoder(passwordEncoder);
-
-        return provider;
-    }
-
-    // Create default Admin if not present
-    @Bean
-    public CommandLineRunner initializeAdmin(
-            AdminRepository adminRepository,
-            PasswordEncoder passwordEncoder) {
-
-        return args -> {
-
-            Admin admin = adminRepository.findByUsername("admin")
-                    .orElse(null);
-
-            if (admin == null) {
-
-                admin = new Admin();
-                admin.setUsername("admin");
-                admin.setPassword(passwordEncoder.encode("admin123"));
-
-                adminRepository.save(admin);
-
-                System.out.println("Default Admin created successfully!");
-
-            } else if (admin.getPassword() != null
-                    && !admin.getPassword().startsWith("$2")) {
-
-                admin.setPassword(
-                        passwordEncoder.encode(admin.getPassword())
+        Admin admin = adminRepository.findByUsername(username)
+                .orElseThrow(() ->
+                        new UsernameNotFoundException("User not found")
                 );
 
-                adminRepository.save(admin);
-            }
-        };
-    }
-
-    @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http,
-            AuthenticationProvider authenticationProvider)
-            throws Exception {
-
-        http
-                .authenticationProvider(authenticationProvider)
-
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/login",
-                                "/css/**",
-                                "/js/**",
-                                "/images/**",
-                                "/error",
-                                "/error/**"
-                        ).permitAll()
-                        .anyRequest().hasRole("ADMIN")
-                )
-
-                .formLogin(form -> form
-                        .loginPage("/login")
-                        .successHandler((request, response, authentication) -> {
-
-                            request.getSession().setAttribute(
-                                    "loggedInUser",
-                                    authentication.getName()
-                            );
-
-                            response.sendRedirect("/");
-                        })
-                        .failureUrl("/login?error")
-                        .permitAll()
-                )
-
-                .logout(logout -> logout
-                        .logoutUrl("/logout")
-                        .invalidateHttpSession(true)
-                        .clearAuthentication(true)
-                        .deleteCookies("JSESSIONID")
-                        .logoutSuccessUrl("/login?logout")
-                        .permitAll()
-                )
-
-                .sessionManagement(session -> session
-                        .sessionFixation(fixation ->
-                                fixation.migrateSession()
-                        )
-                );
-
-        return http.build();
+        return User.builder()
+                .username(admin.getUsername())
+                .password(admin.getPassword())
+                .roles("ADMIN")
+                .build();
     }
 }
